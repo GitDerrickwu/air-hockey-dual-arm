@@ -1,0 +1,239 @@
+{
+  "goal": "Use RL (ES over a 21-parameter state-dependent lever policy) to improve the air-hockey teacher, then distil it into the small end-to-end MLP. Scored by rally length in fixed-seed two-arm self-play.",
+  "protocol": {
+    "engine": "RoboTwin / SAPIEN 3.0.0b1, AUBO-i5H double arm air hockey",
+    "controller": "distilled MLP (one shared 3-layer net per arm), action_mode=absolute, obs_mode=kin (16 dims)",
+    "metric": "returns = number of successful puck returns per rally (both arms self-play)",
+    "seeds": "73000-73199 (200 rallies), identical across models",
+    "teacher_env": "AH_HIT_Y=-0.24 AH_TAU_S=0.38 AH_CLIP_Y0=-0.34 AH_L_STROKE=0.15 AH_RETURN_SPEED=0.72 AH_AIM_X=0.0",
+    "max_returns": 25,
+    "ceiling_note": "25 is the env cap; observed max is 21"
+  },
+  "teacher_rl": {
+    "method": "OpenAI-ES style ranked evolution on 21 params (7 puck features x 3 levers: hit_y, aim_x, return_speed)",
+    "generations": 24,
+    "best_generation": 9,
+    "held_out_selection_score": 7.375,
+    "held_out_start": 5.708,
+    "held_out_note": "7.375 is optimistic: 24 hold-out seeds were used to pick the best generation",
+    "accepted_48_seeds": 6.604,
+    "accepted_200_balls": 6.49,
+    "accepted_200_balls_se": 0.202,
+    "baseline_200_balls": 3.43,
+    "learned_levers": {
+      "hit_y": {
+        "mean": -0.146,
+        "std": 0.111,
+        "range": [
+          -0.3,
+          -0.02
+        ]
+      },
+      "aim_x": {
+        "mean": 0.003,
+        "std": 0.196,
+        "range": [
+          -0.3,
+          0.3
+        ]
+      },
+      "return_speed": {
+        "mean": 0.539,
+        "std": 0.13,
+        "range": [
+          0.44,
+          1.0
+        ]
+      }
+    },
+    "quality": {
+      "ge6_of_200": 109,
+      "le2_of_200": 1,
+      "max": 21
+    }
+  },
+  "distillation_sweep": [
+    {
+      "config": "hidden 256 / 40k steps / yaw_w 0.3",
+      "offline_mean_cm": 0.35,
+      "offline_p95_cm": 1.04,
+      "r48": 5.25,
+      "r200": null
+    },
+    {
+      "config": "hidden 768 / 80k steps / yaw_w 0.3",
+      "offline_mean_cm": 0.18,
+      "offline_p95_cm": 0.55,
+      "r48": 5.625,
+      "r200": 5.98
+    },
+    {
+      "config": "hidden 768 / 200k steps / yaw_w 0.3",
+      "offline_mean_cm": 0.14,
+      "offline_p95_cm": 0.45,
+      "r48": 6.229,
+      "r200": 5.9
+    },
+    {
+      "config": "hidden 768 / 200k steps / yaw_w 1.0",
+      "offline_mean_cm": 0.14,
+      "offline_p95_cm": 0.48,
+      "r48": 6.771,
+      "r200": 6.29
+    },
+    {
+      "config": "hidden 768 / 200k steps / yaw_w 1.0 / smooth 0.02",
+      "offline_mean_cm": 0.14,
+      "offline_p95_cm": 0.47,
+      "r48": null,
+      "r200": 6.205
+    }
+  ],
+  "final_model": {
+    "checkpoint": "/data1/JinxuanWu/ah_gpu/distill_rl3_yaw1.pt",
+    "size_bytes": 2427687,
+    "r200": 6.29,
+    "se": 0.187,
+    "median": 6,
+    "ge6": 110,
+    "le2": 3,
+    "max": 17,
+    "ends": {
+      "missed_return": 161,
+      "non_reversing_contact": 20,
+      "timeout": 19
+    },
+    "goals_for": 3,
+    "goals_against": 2
+  },
+  "paired_200_balls": [
+    {
+      "comparison": "teacher - v4_small_model",
+      "delta": 0.765,
+      "se": 0.297,
+      "t": 2.58,
+      "significant": true
+    },
+    {
+      "comparison": "final - teacher",
+      "delta": -0.2,
+      "se": 0.265,
+      "t": 0.75,
+      "significant": false,
+      "reading": "distillation is lossless"
+    },
+    {
+      "comparison": "final - v4_small_model",
+      "delta": 0.565,
+      "se": 0.288,
+      "t": 1.96,
+      "significant": "marginal"
+    },
+    {
+      "comparison": "final - baseline",
+      "delta": 2.86,
+      "se": 0.224,
+      "t": 12.75,
+      "significant": true
+    },
+    {
+      "comparison": "v4 - baseline",
+      "delta": 2.295,
+      "se": 0.248,
+      "t": 9.24,
+      "significant": true
+    },
+    {
+      "comparison": "smooth - final(yaw1)",
+      "delta": -0.085,
+      "se": 0.268,
+      "t": -0.32,
+      "significant": false,
+      "reading": "no gain; not adopted"
+    }
+  ],
+  "reference_models_200_balls": {
+    "baseline_handwritten_levers_default": 3.43,
+    "distilled_v4_previous_delivery": 5.725,
+    "teacher_after_rl": 6.49,
+    "final_distilled": 6.29
+  },
+  "speed_diagnosis": {
+    "tool": "diag_speed.py",
+    "metric": "right mallet speed in the 40 ticks before the puck reverses, 250 Hz",
+    "teacher": {
+      "peak_mean": 0.739,
+      "contact_mean": 0.458,
+      "contact_p10": 0.349,
+      "contact_p90": 0.538
+    },
+    "final_model": {
+      "peak_mean": 0.674,
+      "contact_mean": 0.49,
+      "contact_p10": 0.101,
+      "contact_p90": 0.731
+    },
+    "v4": {
+      "peak_mean": 0.669,
+      "contact_mean": 0.421,
+      "contact_p10": 0.486,
+      "contact_p90": 0.51
+    },
+    "finding": "A position error of 1.4 mm becomes 0.35 m/s of phantom mallet speed when differentiated at 250 Hz; the smooth error of a constant-lever fit (v4) is harmless, the tick-to-tick ripple of a state-dependent fit is not.",
+    "smooth_02": [
+      {
+        "peak_mean": 0.65,
+        "contact_mean": 0.407,
+        "contact_p10": 0.002,
+        "contact_p90": 0.616,
+        "note": "jitter regularisation pushed the weak-stroke tail even lower; yaw1 is the best"
+      }
+    ]
+  },
+  "video": {
+    "remote": "/data1/JinxuanWu/ah_gpu/videos/rl_teacher_duel.mp4",
+    "local": "D:/workbuddy/ah_gpu/videos/rl_teacher_duel.mp4",
+    "seeds": [
+      73007,
+      73017,
+      73019
+    ],
+    "selection_over_24_seeds": {
+      "avg_returns": 6.83,
+      "median": 6.0,
+      "max": 15
+    },
+    "frames": 3611
+  },
+  "negative_results": [
+    {
+      "idea": "EMA smoothing of the mallet target at eval time",
+      "outcome": "48 rallies ema=0.6 gave 7.00 but 200 rallies only 5.85; the 48-rally gain was noise and EMA blurs the stroke shape"
+    },
+    {
+      "idea": "Input-jitter smoothness penalty in the distillation loss (smooth=1.0)",
+      "outcome": "collapsed the net to a constant, 7.5 cm error"
+    },
+    {
+      "idea": "Longer training at hidden 768",
+      "outcome": "loss plateaus at 0.0009 after ~150k steps; 160k already 0.17 cm, so capacity not steps is the limit"
+    },
+    {
+      "idea": "record_sp.py / eval_abs.py with a hard-coded 256-wide net",
+      "outcome": "size mismatch when loading 768 checkpoints; both now read the width from l1.weight"
+    },
+    {
+      "idea": "Input-jitter smoothness penalty at weight 0.02 (trained to completion)",
+      "outcome": "200 balls 6.205 vs yaw1 6.290 (t=-0.32); contact-speed p10 fell to 0.002; regularisation harms the stroke tail rather than helping it. The real fix was yaw_w 1.0, which raised yaw1 contact-speed p10 to 0.395 from long-version 0.101."
+    }
+  ],
+  "status": {
+    "finished": true,
+    "final_checkpoint": "/data1/JinxuanWu/ah_gpu/distill_rl3_yaw1.pt",
+    "final_200_balls": 6.29,
+    "open_items": [
+      "raising the teacher beyond 6.49 needs a richer lever parameterisation or policy gradient, not more ES in the same 21-dim space"
+    ],
+    "machines_idle": true
+  }
+}

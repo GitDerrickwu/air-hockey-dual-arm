@@ -1,0 +1,14 @@
+export HOME=/data1/<USER>/home
+export TMPDIR=/dev/shm/tmp
+export TEMP=/dev/shm/tmp
+export HF_HOME=/data1/<USER>/hf
+export HF_DATASETS_CACHE=/data1/<USER>/hf/datasets
+export HF_HUB_CACHE=/data1/<USER>/hf/hub
+export UV_CACHE_DIR=/data1/<USER>/uvcache
+export XDG_CACHE_HOME=/data1/<USER>/.cache
+export UV_DEFAULT_INDEX=https://pypi.tuna.tsinghua.edu.cn/simple
+export OPENPI_DATA_HOME=/data1/<USER>/openpi_data
+export XLA_PYTHON_CLIENT_PREALLOCATE=false
+export HF_LEROBOT_HOME=/data1/<USER>/lerobot_data
+export JAX_COMPILATION_CACHE_DIR=/data1/<USER>/jaxcache
+export XLA_FLAGS="--xla_gpu_per_fusion_autotune_cache_dir=/data1/<USER>/jaxcache"
